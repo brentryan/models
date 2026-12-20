@@ -1,0 +1,41 @@
+name: Fetch model
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Hugging Face repo, for example mlc-ai/SmolLM2-360M-Instruct-q4f16_1-MLC
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from Hugging Face
+        env:
+          HF_REPO: ${{ inputs.repo }}
+        run: |
+          pip install --quiet huggingface_hub
+          dest="$(basename "$HF_REPO")/resolve/main"
+          rm -rf "$(basename "$HF_REPO")"
+          hf download "$HF_REPO" --local-dir "$dest"
+          rm -rf "$dest/.cache" "$dest/.gitattributes"
+      - name: Check GitHub Pages limits
+        run: |
+          big="$(find . -path ./.git -prune -o -type f -size +100M -print)"
+          if [ -n "$big" ]; then echo "Over 100 MB, Pages will not serve:"; echo "$big"; exit 1; fi
+          du -sh --exclude=.git .
+      - name: Commit
+        env:
+          HF_REPO: ${{ inputs.repo }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "No changes"; exit 0; }
+          git commit -q -m "Add $HF_REPO from Hugging Face"
+          git push
