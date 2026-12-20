@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-PART_LIMIT = 850 * 1024 * 1024
+PART_LIMIT = 935 * 1000 * 1000
 INDEXES = ("tensor-cache.json", "ndarray-cache.json")
 
 src, name, part = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
@@ -34,6 +34,12 @@ for shard in shards:
         used = 0
     parts[-1].append(shard)
     used += size
+
+index = json.loads((src / INDEXES[0]).read_text())
+for record in index["records"]:
+    if record["nbytes"] > 95_000_000:
+        tensors = [(t["name"], t["nbytes"], t["dtype"], t["shape"]) for t in record["records"]]
+        print(f"large weight file {record['dataPath']}: {record['nbytes']} bytes, format {record['format']}, tensors {tensors}")
 
 for i, files in enumerate(parts, 1):
     print(f"part {i}: {len(files)} weight files, {sum(f.stat().st_size for f in files) / 1e6:.0f} MB")
